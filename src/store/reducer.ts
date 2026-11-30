@@ -86,10 +86,16 @@ export function reducer(state: AppState, action: Action): AppState {
   }
 }
 
+let idCounter = 0;
+
 /**
  * IDs are only used for lookups, never for ordering or versioning, so a plain
- * timestamp + random suffix is enough for the starter.
+ * timestamp + counter + random suffix is enough for the starter. The counter keeps
+ * IDs unique when many are created in the same millisecond (e.g. bulk imports).
  */
 export function createId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  idCounter += 1;
+  return `${Date.now().toString(36)}-${idCounter.toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
 }

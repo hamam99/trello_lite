@@ -13,7 +13,7 @@ This repo is **Level 0**. It is intentionally incomplete. That is the point.
 - Lists (columns): create, rename, delete inside a board.
 - Cards: create, edit (title + description), delete inside a list.
 - Ordering is creation order. Drag-and-drop does not exist yet.
-- State lives in memory only (zustand). Restarting the app resets it.
+- State persists locally in SQLite via op-sqlite + Drizzle. Restarting the app keeps it.
 
 ## What it deliberately does **not** do
 
@@ -23,7 +23,6 @@ This repo is **Level 0**. It is intentionally incomplete. That is the point.
   documented contract for Level 3. This is the Level 3 baseline decision, made here on
   purpose so you start from a known state.
 - No offline queue, retries, or conflict handling (Level 4).
-- No persistence — state is memory-only and resets on restart.
 - No real-time updates (Level 5, out of scope unless you take it on).
 
 If you only read this README, the sentence to remember is: **no reordering, no auth,
@@ -99,7 +98,13 @@ src/
   types/models.ts           Board / BoardList / Card / AppState (shared with the server)
   store/
     reducer.ts              pure reducer + createId
-    useStore.ts             zustand store: state, actions, selector hooks
+    useStoreOpSQLite.ts     op-sqlite + Drizzle store: state, actions, selector hooks
+    useStoreOpSQLiteHelper.ts
+    useStoreZustand.ts      earlier zustand + MMKV store (kept for reference)
+    useStoreRealm.ts        earlier Realm store (kept for reference)
+  db/
+    schema.ts               Drizzle table definitions (boards, board_lists, cards)
+    client.ts               op-sqlite connection + migrations
   navigation/
     types.ts                RootStackParamList
     RootNavigator.tsx       native stack: Boards → BoardDetail
@@ -114,6 +119,7 @@ src/
 __tests__/                  reducer + screen tests
 server/                     mock Express API (not used by the app yet)
 levels/                     Level 1–4 briefs and acceptance criteria
+drizzle/                    generated SQL migrations bundled into the app
 ```
 
 ## Data model
@@ -129,16 +135,17 @@ order only. Adding `position` is Level 1's job; adding `userId` is Level 2's.
 
 ## Architecture notes
 
-- **State** is a single zustand store (`src/store/useStore.ts`). Actions and state live
-  together; components subscribe with selectors, so a board rename does not re-render
-  unrelated screens.
+- **State** is a single zustand store (`src/store/useStoreOpSQLite.ts`). Actions and state
+  live together; components subscribe with selectors, so a board rename does not
+  re-render unrelated screens.
+- **Persistence** goes through Drizzle (`src/db/schema.ts`) on top of op-sqlite. The store
+  hydrates from SQLite on startup and queues each mutation so the UI updates immediately
+  while the row is written in order. Schema changes are generated into `drizzle/` with
+  `bun run db:generate`.
 - **The reducer** (`src/store/reducer.ts`) holds the pure transitions and is still unit
   tested on its own. The store delegates every action to it.
-- **No persistence.** State is in-memory and resets on restart. `reset()` on the store
-  clears it (used by tests). Adding storage is a deliberate decision left to a later
-  level, not an oversight.
 - **Delete cascades** live in the reducer: deleting a board drops its lists and their
-  cards; deleting a list drops its cards.
+  cards; deleting a list drops its cards. The store mirrors that in its SQL deletes.
 - **The mock server** shares the same `src/types/models.ts`, so the API contract and the
   app cannot drift apart.
 

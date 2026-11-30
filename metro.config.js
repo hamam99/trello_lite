@@ -6,6 +6,11 @@ const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
  *
  * @type {import('@react-native/metro-config').MetroConfig}
  */
-const config = {};
+const config = {
+  resolver: {
+    // Drizzle bundles migrations as `.sql` imports, so Metro has to resolve them.
+    sourceExts: [...getDefaultConfig(__dirname).resolver.sourceExts, 'sql'],
+  },
+};
 
 module.exports = mergeConfig(getDefaultConfig(__dirname), config);
