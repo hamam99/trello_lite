@@ -1,0 +1,67 @@
+diff --git a/native/android/build.gradle b/native/android/build.gradle
+index a45cfe0b6735e699ebc19cb0a3b255260011ffdf..0962b4492b63ef3760987f3c942952494b274ad3 100644
+--- a/native/android/build.gradle
++++ b/native/android/build.gradle
+@@ -32,6 +32,12 @@ android {
+         versionCode 1
+         versionName "1.0"
+     }
++
++    // AGP 9 no longer generates BuildConfig for library modules, but the
++    // WatermelonDB sources read BuildConfig.DEBUG.
++    buildFeatures {
++        buildConfig true
++    }
+ }
+ 
+ dependencies {
+diff --git a/native/ios/WatermelonDB/JSIInstaller.h b/native/ios/WatermelonDB/JSIInstaller.h
+index c1b7efb0fb33d56bf7a2f1b3a5f16644ad855e9b..dc9c29b0f43ec8308b3b811cf3c7e6be68609fbd 100644
+--- a/native/ios/WatermelonDB/JSIInstaller.h
++++ b/native/ios/WatermelonDB/JSIInstaller.h
+@@ -2,12 +2,18 @@
+ 
+ #import <React/RCTBridge+Private.h>
+ 
++// RN 0.88 removed RCTCxxBridge; both the legacy bridge and the New
++// Architecture bridge proxy answer `-runtime`, so declare it on RCTBridge.
++@interface RCTBridge (WMJSIRuntime)
++- (void *)runtime;
++@end
++
+ #ifdef __cplusplus
+ extern "C"
+ {
+ #endif
+ 
+-void installWatermelonJSI(RCTCxxBridge *bridge);
++void installWatermelonJSI(RCTBridge *bridge);
+ void watermelondbProvideSyncJson(int id, NSData *json, NSError **errorPtr);
+ 
+ #ifdef __cplusplus
+diff --git a/native/ios/WatermelonDB/JSIInstaller.mm b/native/ios/WatermelonDB/JSIInstaller.mm
+index d508249731957ede36f5e4ad33b030c7fb221b23..e43f7f41cb7cba20d0d22d0b389e01f6ee5f4a70 100644
+--- a/native/ios/WatermelonDB/JSIInstaller.mm
++++ b/native/ios/WatermelonDB/JSIInstaller.mm
+@@ -1,7 +1,7 @@
+ #import "JSIInstaller.h"
+ #import "Database.h"
+ 
+-extern "C" void installWatermelonJSI(RCTCxxBridge *bridge) {
++extern "C" void installWatermelonJSI(RCTBridge *bridge) {
+     if (bridge.runtime == nullptr) {
+         return;
+     }
+diff --git a/native/ios/WatermelonDB/objc/WMDatabaseBridge.m b/native/ios/WatermelonDB/objc/WMDatabaseBridge.m
+index 8a3ab356bf57cad3e994ae7f660387bf2c3a9d16..aafd588101208d4171c0486b0a1319b1fe108b24 100644
+--- a/native/ios/WatermelonDB/objc/WMDatabaseBridge.m
++++ b/native/ios/WatermelonDB/objc/WMDatabaseBridge.m
+@@ -196,7 +196,7 @@ BRIDGE_METHOD(getLocal,
+ 
+ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(initializeJSI)
+ {
+-    __block RCTCxxBridge *bridge = (RCTCxxBridge *) _bridge;
++    __block RCTBridge *bridge = (RCTBridge *) _bridge;
+     dispatch_sync([self methodQueue], ^{
+         installWatermelonJSI(bridge);
+     });
