@@ -5,13 +5,14 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { EmptyState } from '../components/EmptyState';
 import { ListColumn } from '../components/ListColumn';
 import { PromptDialog } from '../components/PromptDialog';
+import { DEFAULT_BOARD_ID } from '../constants';
 import type { RootStackParamList } from '../navigation/types';
 import { useBoard, useListsForBoard, useStore } from '../store/useStore';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'BoardDetail'>;
+type Props = NativeStackScreenProps<RootStackParamList, 'Board'>;
 
-export function BoardDetailScreen({ route, navigation }: Props) {
-  const { boardId } = route.params;
+export function BoardDetailScreen({ navigation }: Props) {
+  const boardId = DEFAULT_BOARD_ID;
   const board = useBoard(boardId);
   const lists = useListsForBoard(boardId);
   const addList = useStore(state => state.addList);

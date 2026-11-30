@@ -2,8 +2,8 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from './types';
-import { BoardsScreen } from '../screens/BoardsScreen';
 import { BoardDetailScreen } from '../screens/BoardDetailScreen';
+import { DEFAULT_BOARD_TITLE } from '../constants';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -11,14 +11,9 @@ export function RootNavigator() {
   return (
     <Stack.Navigator>
       <Stack.Screen
-        name="Boards"
-        component={BoardsScreen}
-        options={{ title: 'Boards' }}
-      />
-      <Stack.Screen
-        name="BoardDetail"
+        name="Board"
         component={BoardDetailScreen}
-        options={{ title: 'Board' }}
+        options={{ title: DEFAULT_BOARD_TITLE }}
       />
     </Stack.Navigator>
   );

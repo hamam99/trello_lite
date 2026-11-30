@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { AppState, Board, BoardList, Card } from '../types/models';
-import { createId, emptyState, reducer } from './reducer';
+import { createId, reducer } from './reducer';
+import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../constants';
 
 export interface Actions {
   addBoard: (title: string) => Board;
@@ -20,8 +21,14 @@ export interface Actions {
 
 export type Store = AppState & Actions;
 
+const defaultState: AppState = {
+  boards: [{ id: DEFAULT_BOARD_ID, title: DEFAULT_BOARD_TITLE }],
+  lists: [],
+  cards: [],
+};
+
 export const useStore = create<Store>()(set => ({
-  ...emptyState,
+  ...defaultState,
 
   addBoard: title => {
     const board: Board = { id: createId(), title };
@@ -58,7 +65,7 @@ export const useStore = create<Store>()(set => ({
 
   deleteCard: id => set(state => reducer(state, { type: 'DELETE_CARD', id })),
 
-  reset: () => set(emptyState),
+  reset: () => set(defaultState),
 }));
 
 export function useBoard(boardId: string): Board | undefined {
