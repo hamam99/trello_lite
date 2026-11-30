@@ -33,10 +33,11 @@ export function ListColumn({ list }: ListColumnProps) {
     dialog?.mode === 'edit'
       ? dialog.card.title
       : dialog?.mode === 'renameList'
-        ? list.title
-        : '';
+      ? list.title
+      : '';
 
-  const initialDescription = dialog?.mode === 'edit' ? dialog.card.description : '';
+  const initialDescription =
+    dialog?.mode === 'edit' ? dialog.card.description : '';
 
   const handleSubmit = (title: string, description?: string) => {
     if (dialog?.mode === 'renameList') {
@@ -44,6 +45,7 @@ export function ListColumn({ list }: ListColumnProps) {
     } else if (dialog?.mode === 'edit') {
       updateCard(dialog.card.id, title, description);
     } else {
+      // can inject 10.000 card here
       addCard(list.id, title, description);
     }
     setDialog(null);
@@ -92,6 +94,18 @@ export function ListColumn({ list }: ListColumnProps) {
         testID={`add-card-${list.id}`}
       >
         <Text style={styles.addCardLabel}>+ Card</Text>
+      </Pressable>
+      <Pressable
+        style={styles.addCard}
+        onPress={() => {
+          for (let i = 0; i < 500; i++) {
+            handleSubmit(`title-${i + 1}`, `description-${i + 1}`);
+          }
+        }}
+        accessibilityRole="button"
+        testID={`inject-500-${list.id}`}
+      >
+        <Text style={styles.addCardLabel}>Inject 100 data</Text>
       </Pressable>
 
       <PromptDialog
