@@ -5,8 +5,8 @@ import { eq } from 'drizzle-orm';
 import type { AppState, Board, BoardList, Card } from '../types/models';
 import { createId, reducer } from './reducer';
 import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../constants';
-import { db, migrationsReady } from '../db/client';
-import { boardLists, boards, cards as cardsTable } from '../db/schema';
+import { db, migrationsReady } from '../db/drizzle/client';
+import { boardLists, boards, cards as cardsTable } from '../db/drizzle/schema';
 
 export interface Actions {
   addList: (title: string) => BoardList;
@@ -92,7 +92,7 @@ async function loadState(): Promise<AppState> {
   };
 }
 
-export const useStoreOpSQLite = create<Store>()(set => ({
+export const useStoreDrizzle = create<Store>()(set => ({
   ...defaultState,
 
   addList: title => {
@@ -183,7 +183,7 @@ async function hydrate(): Promise<void> {
 
   // A user action landed before the read finished; keep the in-memory state.
   if (mutationCount === 0) {
-    useStoreOpSQLite.setState(state);
+    useStoreDrizzle.setState(state);
   }
 }
 
@@ -192,19 +192,19 @@ hydrate().catch(error => {
 });
 
 export function useBoard(boardId: string): Board | undefined {
-  return useStoreOpSQLite(state =>
+  return useStoreDrizzle(state =>
     state.boards.find(board => board.id === boardId),
   );
 }
 
 export function useListsForBoard(boardId: string): BoardList[] {
-  return useStoreOpSQLite(
+  return useStoreDrizzle(
     useShallow(state => state.lists.filter(list => list.boardId === boardId)),
   );
 }
 
 export function useCardsForList(listId: string): Card[] {
-  return useStoreOpSQLite(
+  return useStoreDrizzle(
     useShallow(state => state.cards.filter(card => card.listId === listId)),
   );
 }
