@@ -10,6 +10,7 @@ export type Action =
   | { type: 'RENAME_LIST'; id: string; title: string }
   | { type: 'DELETE_LIST'; id: string }
   | { type: 'ADD_CARD'; card: Card }
+  | { type: 'ADD_CARDS'; cards: Card[] }
   | { type: 'UPDATE_CARD'; id: string; title: string; description?: string }
   | { type: 'DELETE_CARD'; id: string };
 
@@ -57,6 +58,12 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case 'ADD_CARD':
       return { ...state, cards: [...state.cards, action.card] };
+
+    case 'ADD_CARDS':
+      if (action.cards.length === 0) {
+        return state;
+      }
+      return { ...state, cards: [...state.cards, ...action.cards] };
 
     case 'UPDATE_CARD':
       return {

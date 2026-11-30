@@ -1,9 +1,17 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { EmptyState } from '../components/EmptyState';
 import { PromptDialog } from '../components/PromptDialog';
 import { RowActions } from '../components/RowActions';
+import { createId } from '../store/reducer';
 import { useCardsForList, useStore } from '../store/useStore';
 import type { BoardList, Card } from '../types/models';
 
@@ -21,13 +29,15 @@ export function ListColumn({ list }: ListColumnProps) {
   const cards = useCardsForList(list.id);
   const renameList = useStore(state => state.renameList);
   const deleteList = useStore(state => state.deleteList);
-  const addCard = useStore(state => state.addCard);
+  const addCards = useStore(state => state.addCards);
   const updateCard = useStore(state => state.updateCard);
   const [dialog, setDialog] = useState<DialogState>(null);
 
   const dialogTitle = getDialogTitle(dialog);
   const submitLabel = dialog?.mode === 'edit' ? 'Save' : 'Add';
   const withDescription = dialog?.mode === 'create' || dialog?.mode === 'edit';
+
+  const [loading, setLoading] = useState(false);
 
   const initialValue =
     dialog?.mode === 'edit'
@@ -45,11 +55,23 @@ export function ListColumn({ list }: ListColumnProps) {
     } else if (dialog?.mode === 'edit') {
       updateCard(dialog.card.id, title, description);
     } else {
-      // can inject 10.000 card here
-      addCard(list.id, title, description);
+      addCards([{ id: createId(), listId: list.id, title, description }]);
     }
     setDialog(null);
   };
+
+  const injectData = useCallback(async () => {
+    setLoading(true);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const batch: Card[] = Array.from({ length: 10000 }, (_, i) => ({
+      id: createId(),
+      listId: list.id,
+      title: `title-${i + 1}`,
+      description: `description-${i + 1}`,
+    }));
+    addCards(batch);
+    setLoading(false);
+  }, [addCards, list.id]);
 
   return (
     <View style={styles.column}>
@@ -64,28 +86,30 @@ export function ListColumn({ list }: ListColumnProps) {
         />
       </View>
 
-      <ScrollView contentContainerStyle={styles.cardList}>
-        {cards.length === 0 ? (
+      <FlatList
+        data={cards}
+        keyExtractor={card => card.id}
+        style={styles.cardListContainer}
+        contentContainerStyle={styles.cardList}
+        ListEmptyComponent={
           <EmptyState message="No cards yet. Tap + Card to add one." />
-        ) : (
-          cards.map(card => (
-            <Pressable
-              key={card.id}
-              style={styles.card}
-              onPress={() => setDialog({ mode: 'edit', card })}
-              accessibilityRole="button"
-              testID={`card-${card.id}`}
-            >
-              <Text style={styles.cardTitle}>{card.title}</Text>
-              {card.description ? (
-                <Text style={styles.cardDescription} numberOfLines={2}>
-                  {card.description}
-                </Text>
-              ) : null}
-            </Pressable>
-          ))
+        }
+        renderItem={({ item: card }) => (
+          <Pressable
+            style={styles.card}
+            onPress={() => setDialog({ mode: 'edit', card })}
+            accessibilityRole="button"
+            testID={`card-${card.id}`}
+          >
+            <Text style={styles.cardTitle}>{card.title}</Text>
+            {card.description ? (
+              <Text style={styles.cardDescription} numberOfLines={2}>
+                {card.description}
+              </Text>
+            ) : null}
+          </Pressable>
         )}
-      </ScrollView>
+      />
 
       <Pressable
         style={styles.addCard}
@@ -97,15 +121,11 @@ export function ListColumn({ list }: ListColumnProps) {
       </Pressable>
       <Pressable
         style={styles.addCard}
-        onPress={() => {
-          for (let i = 0; i < 500; i++) {
-            handleSubmit(`title-${i + 1}`, `description-${i + 1}`);
-          }
-        }}
+        onPress={injectData}
         accessibilityRole="button"
         testID={`inject-500-${list.id}`}
       >
-        <Text style={styles.addCardLabel}>Inject 100 data</Text>
+        <Text style={styles.addCardLabel}>Inject 10K data</Text>
       </Pressable>
 
       <PromptDialog
@@ -118,6 +138,12 @@ export function ListColumn({ list }: ListColumnProps) {
         onCancel={() => setDialog(null)}
         onSubmit={handleSubmit}
       />
+      {loading && (
+        <View style={styles.loadingOverlay} testID={`loading-${list.id}`}>
+          <ActivityIndicator color="#2563eb" size="large" />
+          <Text style={styles.loadingLabel}>Adding 10,000 cards…</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -140,7 +166,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     marginRight: 12,
-    maxHeight: '100%',
+    flexShrink: 0,
+    alignSelf: 'stretch',
   },
   columnHeader: {
     flexDirection: 'row',
@@ -155,8 +182,30 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0f172a',
   },
+  cardListContainer: {
+    flex: 1,
+  },
   cardList: {
     gap: 8,
+    paddingBottom: 8,
+  },
+  loadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(226, 232, 240, 0.8)',
+    borderRadius: 12,
+    zIndex: 100,
+    gap: 12,
+  },
+  loadingLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1e293b',
   },
   card: {
     backgroundColor: '#ffffff',

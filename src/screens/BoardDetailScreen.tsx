@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { EmptyState } from '../components/EmptyState';
@@ -31,24 +31,25 @@ export function BoardDetailScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.container}>
-      <ScrollView
+      <FlatList
         horizontal
+        data={lists}
+        keyExtractor={list => list.id}
+        style={styles.columnsList}
         contentContainerStyle={styles.columns}
         showsHorizontalScrollIndicator={false}
-      >
-        {lists.map(list => (
-          <ListColumn key={list.id} list={list} />
-        ))}
-
-        <Pressable
-          style={styles.addList}
-          onPress={() => setCreating(true)}
-          accessibilityRole="button"
-          testID="add-list"
-        >
-          <Text style={styles.addListLabel}>+ List</Text>
-        </Pressable>
-      </ScrollView>
+        renderItem={({ item }) => <ListColumn list={item} />}
+        ListFooterComponent={
+          <Pressable
+            style={styles.addList}
+            onPress={() => setCreating(true)}
+            accessibilityRole="button"
+            testID="add-list"
+          >
+            <Text style={styles.addListLabel}>+ List</Text>
+          </Pressable>
+        }
+      />
 
       <PromptDialog
         visible={creating}
@@ -69,9 +70,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f8fafc',
   },
+  columnsList: {
+    flex: 1,
+  },
   columns: {
     padding: 16,
-    alignItems: 'flex-start',
+    alignItems: 'stretch',
   },
   addList: {
     width: 200,
@@ -81,6 +85,7 @@ const styles = StyleSheet.create({
     borderColor: '#cbd5e1',
     borderStyle: 'dashed',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   addListLabel: {
     color: '#2563eb',

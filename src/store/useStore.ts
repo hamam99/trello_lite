@@ -12,6 +12,7 @@ export interface Actions {
   renameList: (id: string, title: string) => void;
   deleteList: (id: string) => void;
   addCard: (listId: string, title: string, description?: string) => Card;
+  addCards: (cards: Card[]) => void;
   updateCard: (id: string, title: string, description?: string) => void;
   deleteCard: (id: string) => void;
   reset: () => void;
@@ -49,6 +50,8 @@ export const useStore = create<Store>()(set => ({
     set(state => reducer(state, { type: 'ADD_CARD', card }));
     return card;
   },
+
+  addCards: cards => set(state => reducer(state, { type: 'ADD_CARDS', cards })),
 
   updateCard: (id, title, description) =>
     set(state => reducer(state, { type: 'UPDATE_CARD', id, title, description })),
