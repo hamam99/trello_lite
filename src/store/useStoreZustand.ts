@@ -15,7 +15,6 @@ export interface Actions {
   addCards: (cards: Card[]) => void;
   updateCard: (id: string, title: string, description?: string) => void;
   deleteCard: (id: string) => void;
-  reset: () => void;
 }
 
 export type Store = AppState & Actions;
@@ -79,10 +78,6 @@ export const useStoreZustand = create<Store>()(
 
       deleteCard: id =>
         set(state => reducer(state, { type: 'DELETE_CARD', id })),
-
-      reset: () => {
-        set(defaultState);
-      },
     }),
     {
       name: STORAGE_KEY,

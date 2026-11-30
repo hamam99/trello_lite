@@ -6,9 +6,6 @@ import { createId } from './reducer';
 import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../constants';
 
 export interface Actions {
-  addBoard: (title: string) => Board;
-  renameBoard: (id: string, title: string) => void;
-  deleteBoard: (id: string) => void;
   addList: (title: string) => BoardList;
   renameList: (id: string, title: string) => void;
   deleteList: (id: string) => void;
@@ -16,7 +13,6 @@ export interface Actions {
   addCards: (cards: Card[]) => void;
   updateCard: (id: string, title: string, description?: string) => void;
   deleteCard: (id: string) => void;
-  reset: () => void;
 }
 
 const boardSchema: Realm.ObjectSchema = {
@@ -94,66 +90,7 @@ function loadState(): AppState {
   return { boards, lists, cards };
 }
 
-function persist(state: AppState): void {
-  realm.write(() => {
-    realm.deleteAll();
-
-    for (const board of state.boards) {
-      realm.create('Board', board);
-    }
-    for (const list of state.lists) {
-      realm.create('BoardList', list);
-    }
-    for (const card of state.cards) {
-      realm.create('Card', {
-        id: card.id,
-        listId: card.listId,
-        title: card.title,
-        description: card.description ?? null,
-      });
-    }
-  });
-}
-
 const actions: Actions = {
-  addBoard: title => {
-    const board: Board = { id: createId(), title };
-    realm.write(() => {
-      realm.create('Board', board);
-    });
-    return board;
-  },
-
-  renameBoard: (id, title) => {
-    realm.write(() => {
-      const board = realm.objectForPrimaryKey<Board>('Board', id);
-      if (board) {
-        board.title = title;
-      }
-    });
-  },
-
-  deleteBoard: id => {
-    realm.write(() => {
-      const listIds = realm
-        .objects<BoardList>('BoardList')
-        .filtered('boardId == $0', id)
-        .map(list => list.id);
-      realm.delete(
-        realm
-          .objects<Card>('Card')
-          .filter(card => listIds.includes(card.listId)),
-      );
-      realm.delete(
-        realm.objects<BoardList>('BoardList').filtered('boardId == $0', id),
-      );
-      const board = realm.objectForPrimaryKey<Board>('Board', id);
-      if (board) {
-        realm.delete(board);
-      }
-    });
-  },
-
   addList: title => {
     const list: BoardList = {
       id: createId(),
@@ -228,10 +165,6 @@ const actions: Actions = {
         realm.delete(card);
       }
     });
-  },
-
-  reset: () => {
-    persist(defaultState);
   },
 };
 

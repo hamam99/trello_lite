@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 import type { AppState, Board, BoardList, Card } from '../types/models';
 import { createId, reducer } from './reducer';
@@ -9,9 +9,6 @@ import { db, migrationsReady } from '../db/client';
 import { boardLists, boards, cards as cardsTable } from '../db/schema';
 
 export interface Actions {
-  addBoard: (title: string) => Board;
-  renameBoard: (id: string, title: string) => void;
-  deleteBoard: (id: string) => void;
   addList: (title: string) => BoardList;
   renameList: (id: string, title: string) => void;
   deleteList: (id: string) => void;
@@ -19,7 +16,6 @@ export interface Actions {
   addCards: (cards: Card[]) => void;
   updateCard: (id: string, title: string, description?: string) => void;
   deleteCard: (id: string) => void;
-  reset: () => void;
 }
 
 export type Store = AppState & Actions;
@@ -99,44 +95,6 @@ async function loadState(): Promise<AppState> {
 export const useStoreOpSQLite = create<Store>()(set => ({
   ...defaultState,
 
-  addBoard: title => {
-    const board: Board = { id: createId(), title };
-    mutationCount += 1;
-    set(state => reducer(state, { type: 'ADD_BOARD', board }));
-    enqueueWrite(() => db.insert(boards).values(board));
-    return board;
-  },
-
-  renameBoard: (id, title) => {
-    mutationCount += 1;
-    set(state => reducer(state, { type: 'RENAME_BOARD', id, title }));
-    enqueueWrite(() =>
-      db.update(boards).set({ title }).where(eq(boards.id, id)),
-    );
-  },
-
-  deleteBoard: id => {
-    mutationCount += 1;
-    set(state => reducer(state, { type: 'DELETE_BOARD', id }));
-    enqueueWrite(async () => {
-      const listRows = await db
-        .select({ id: boardLists.id })
-        .from(boardLists)
-        .where(eq(boardLists.boardId, id));
-      const listIds = listRows.map(list => list.id);
-
-      await db.transaction(async tx => {
-        if (listIds.length > 0) {
-          await tx
-            .delete(cardsTable)
-            .where(inArray(cardsTable.listId, listIds));
-        }
-        await tx.delete(boardLists).where(eq(boardLists.boardId, id));
-        await tx.delete(boards).where(eq(boards.id, id));
-      });
-    });
-  },
-
   addList: title => {
     const list: BoardList = {
       id: createId(),
@@ -209,19 +167,6 @@ export const useStoreOpSQLite = create<Store>()(set => ({
     mutationCount += 1;
     set(state => reducer(state, { type: 'DELETE_CARD', id }));
     enqueueWrite(() => db.delete(cardsTable).where(eq(cardsTable.id, id)));
-  },
-
-  reset: () => {
-    mutationCount += 1;
-    set(defaultState);
-    enqueueWrite(async () => {
-      await db.transaction(async tx => {
-        await tx.delete(cardsTable);
-        await tx.delete(boardLists);
-        await tx.delete(boards);
-        await tx.insert(boards).values(defaultState.boards);
-      });
-    });
   },
 }));
 
