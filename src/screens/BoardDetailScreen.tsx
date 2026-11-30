@@ -7,15 +7,21 @@ import { ListColumn } from '../components/ListColumn';
 import { PromptDialog } from '../components/PromptDialog';
 import { DEFAULT_BOARD_ID } from '../constants';
 import type { RootStackParamList } from '../navigation/types';
-import { useBoard, useListsForBoard, useStore } from '../store/useStore';
+import useStoreZustand from '../store/useStoreZustand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Board'>;
 
 export function BoardDetailScreen({ navigation }: Props) {
-  const boardId = DEFAULT_BOARD_ID;
-  const board = useBoard(boardId);
-  const lists = useListsForBoard(boardId);
-  const addList = useStore(state => state.addList);
+  const {
+    lists,
+    addCards,
+    addList,
+    cards,
+    deleteList,
+    renameList,
+    updateCard,
+    board,
+  } = useStoreZustand();
   const [creating, setCreating] = useState(false);
 
   useLayoutEffect(() => {
@@ -39,7 +45,16 @@ export function BoardDetailScreen({ navigation }: Props) {
         style={styles.columnsList}
         contentContainerStyle={styles.columns}
         showsHorizontalScrollIndicator={false}
-        renderItem={({ item }) => <ListColumn list={item} />}
+        renderItem={({ item }) => (
+          <ListColumn
+            list={item}
+            cards={cards.filter(card => card.listId === item.id)}
+            renameList={renameList}
+            deleteList={deleteList}
+            addCards={addCards}
+            updateCard={updateCard}
+          />
+        )}
         ListFooterComponent={
           <Pressable
             style={styles.addList}
@@ -58,7 +73,7 @@ export function BoardDetailScreen({ navigation }: Props) {
         submitLabel="Create"
         onCancel={() => setCreating(false)}
         onSubmit={title => {
-          addList(boardId, title);
+          addList(DEFAULT_BOARD_ID, title);
           setCreating(false);
         }}
       />

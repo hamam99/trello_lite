@@ -7,12 +7,10 @@ import {
   Text,
   View,
 } from 'react-native';
-
 import { EmptyState } from '../components/EmptyState';
 import { PromptDialog } from '../components/PromptDialog';
 import { RowActions } from '../components/RowActions';
 import { createId } from '../store/reducer';
-import { useCardsForList, useStore } from '../store/useStore';
 import type { BoardList, Card } from '../types/models';
 
 type DialogState =
@@ -23,14 +21,22 @@ type DialogState =
 
 interface ListColumnProps {
   list: BoardList;
+  cards: Card[];
+  renameList: (id: string, title: string) => void;
+  deleteList: (id: string) => void;
+  addCards: (cards: Card[]) => void;
+  updateCard: (id: string, title: string, description?: string) => void;
+  // injectData: (listId: string) => Promise<void>;
 }
 
-export function ListColumn({ list }: ListColumnProps) {
-  const cards = useCardsForList(list.id);
-  const renameList = useStore(state => state.renameList);
-  const deleteList = useStore(state => state.deleteList);
-  const addCards = useStore(state => state.addCards);
-  const updateCard = useStore(state => state.updateCard);
+export function ListColumn({
+  list,
+  addCards,
+  cards,
+  deleteList,
+  renameList,
+  updateCard,
+}: ListColumnProps) {
   const [dialog, setDialog] = useState<DialogState>(null);
 
   const dialogTitle = getDialogTitle(dialog);
