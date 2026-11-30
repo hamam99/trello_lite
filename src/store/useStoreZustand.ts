@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import { createMMKV } from 'react-native-mmkv';
 
@@ -7,10 +8,7 @@ import { createId, reducer } from './reducer';
 import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../constants';
 
 export interface Actions {
-  addBoard: (title: string) => Board;
-  renameBoard: (id: string, title: string) => void;
-  deleteBoard: (id: string) => void;
-  addList: (boardId: string, title: string) => BoardList;
+  addList: (title: string) => BoardList;
   renameList: (id: string, title: string) => void;
   deleteList: (id: string) => void;
   addCard: (listId: string, title: string, description?: string) => Card;
@@ -33,92 +31,65 @@ const defaultState: AppState = {
   cards: [],
 };
 
-function loadState(): AppState {
-  const raw = storage.getString(STORAGE_KEY);
-  if (!raw) {
-    return defaultState;
-  }
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (isAppState(parsed)) {
-      return parsed;
-    }
-  } catch {
-    // Fall through to the default on a corrupt payload.
-  }
-  return defaultState;
-}
-
-function isAppState(value: unknown): value is AppState {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const candidate = value as Record<string, unknown>;
-  return (
-    Array.isArray(candidate.boards) &&
-    Array.isArray(candidate.lists) &&
-    Array.isArray(candidate.cards)
-  );
-}
-
-function persist(state: AppState): void {
-  storage.set(STORAGE_KEY, JSON.stringify(state));
-}
-
-export const useStoreZustand = create<Store>()(set => ({
-  ...loadState(),
-
-  addBoard: title => {
-    const board: Board = { id: createId(), title };
-    set(state => reducer(state, { type: 'ADD_BOARD', board }));
-    return board;
+const mmkvStorage = {
+  setItem: (name: string, value: string) => {
+    storage.set(name, value);
   },
-
-  renameBoard: (id, title) =>
-    set(state => reducer(state, { type: 'RENAME_BOARD', id, title })),
-
-  deleteBoard: id => set(state => reducer(state, { type: 'DELETE_BOARD', id })),
-
-  addList: title => {
-    const list: BoardList = {
-      id: createId(),
-      boardId: DEFAULT_BOARD_ID,
-      title,
-    };
-    set(state => reducer(state, { type: 'ADD_LIST', list }));
-    return list;
+  getItem: (name: string) => {
+    return storage.getString(name) ?? null;
   },
-
-  renameList: (id, title) =>
-    set(state => reducer(state, { type: 'RENAME_LIST', id, title })),
-
-  deleteList: id => set(state => reducer(state, { type: 'DELETE_LIST', id })),
-
-  addCard: (listId, title, description) => {
-    const card: Card = { id: createId(), listId, title, description };
-    set(state => reducer(state, { type: 'ADD_CARD', card }));
-    return card;
+  removeItem: (name: string) => {
+    storage.remove(name);
   },
+};
 
-  addCards: cards => set(state => reducer(state, { type: 'ADD_CARDS', cards })),
+export const useStoreZustand = create<Store>()(
+  persist(
+    set => ({
+      ...defaultState,
+      addList: title => {
+        const list: BoardList = {
+          id: createId(),
+          boardId: DEFAULT_BOARD_ID,
+          title,
+        };
+        set(state => reducer(state, { type: 'ADD_LIST', list }));
+        return list;
+      },
 
-  updateCard: (id, title, description) =>
-    set(state =>
-      reducer(state, { type: 'UPDATE_CARD', id, title, description }),
-    ),
+      renameList: (id, title) =>
+        set(state => reducer(state, { type: 'RENAME_LIST', id, title })),
 
-  deleteCard: id => set(state => reducer(state, { type: 'DELETE_CARD', id })),
+      deleteList: id =>
+        set(state => reducer(state, { type: 'DELETE_LIST', id })),
 
-  reset: () => {
-    set(defaultState);
-    persist(defaultState);
-  },
-}));
+      addCard: (listId, title, description) => {
+        const card: Card = { id: createId(), listId, title, description };
+        set(state => reducer(state, { type: 'ADD_CARD', card }));
+        return card;
+      },
 
-// Persist only the data slices; action functions stay in memory.
-useStoreZustand.subscribe(state => {
-  persist({ boards: state.boards, lists: state.lists, cards: state.cards });
-});
+      addCards: cards =>
+        set(state => reducer(state, { type: 'ADD_CARDS', cards })),
+
+      updateCard: (id, title, description) =>
+        set(state =>
+          reducer(state, { type: 'UPDATE_CARD', id, title, description }),
+        ),
+
+      deleteCard: id =>
+        set(state => reducer(state, { type: 'DELETE_CARD', id })),
+
+      reset: () => {
+        set(defaultState);
+      },
+    }),
+    {
+      name: STORAGE_KEY,
+      storage: createJSONStorage(() => mmkvStorage),
+    },
+  ),
+);
 
 export function useBoard(boardId: string): Board | undefined {
   return useStoreZustand(state =>

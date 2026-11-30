@@ -1,5 +1,4 @@
 import { DEFAULT_BOARD_ID } from '../constants';
-// import { useBoard, useListsForBoard, useStore } from './useStore';
 import { useBoard, useListsForBoard, useStoreZustand } from './useStoreZustand';
 
 const useStoreZustandHelper = () => {
