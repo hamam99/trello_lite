@@ -2,39 +2,54 @@ import React, { useLayoutEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { EmptyState } from '../components/EmptyState';
 import { ListColumn } from '../components/ListColumn';
 import { PromptDialog } from '../components/PromptDialog';
-import { DEFAULT_BOARD_ID } from '../constants';
+import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../constants';
 import type { RootStackParamList } from '../navigation/types';
-import useStoreZustand from '../store/useStoreZustand';
+import { createId } from '../store/reducer';
+import type { Board, BoardList, Card } from '../types/models';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Board'>;
 
 export function BoardDetailScreen({ navigation }: Props) {
-  const {
-    lists,
-    addCards,
-    addList,
-    cards,
-    deleteList,
-    renameList,
-    updateCard,
-    board,
-  } = useStoreZustand();
+  const [board] = useState<Board>({
+    id: DEFAULT_BOARD_ID,
+    title: DEFAULT_BOARD_TITLE,
+  });
+  const [lists, setLists] = useState<BoardList[]>([]);
+  const [cards, setCards] = useState<Card[]>([]);
   const [creating, setCreating] = useState(false);
 
-  useLayoutEffect(() => {
-    navigation.setOptions({ title: board?.title ?? 'Board' });
-  }, [navigation, board?.title]);
+  const addList = (title: string) => {
+    setLists(prev => [...prev, { id: createId(), boardId: board.id, title }]);
+  };
 
-  if (!board) {
-    return (
-      <View style={styles.container}>
-        <EmptyState message="This board no longer exists." />
-      </View>
+  const renameList = (id: string, title: string) => {
+    setLists(prev =>
+      prev.map(list => (list.id === id ? { ...list, title } : list)),
     );
-  }
+  };
+
+  const deleteList = (id: string) => {
+    setLists(prev => prev.filter(list => list.id !== id));
+    setCards(prev => prev.filter(card => card.listId !== id));
+  };
+
+  const addCards = (newCards: Card[]) => {
+    setCards(prev => [...prev, ...newCards]);
+  };
+
+  const updateCard = (id: string, title: string, description?: string) => {
+    setCards(prev =>
+      prev.map(card =>
+        card.id === id ? { ...card, title, description } : card,
+      ),
+    );
+  };
+
+  useLayoutEffect(() => {
+    navigation.setOptions({ title: board?.title });
+  }, [navigation, board?.title]);
 
   return (
     <View style={styles.container}>
