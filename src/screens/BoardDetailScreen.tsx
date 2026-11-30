@@ -1,0 +1,89 @@
+import React, { useLayoutEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+import { EmptyState } from '../components/EmptyState';
+import { ListColumn } from '../components/ListColumn';
+import { PromptDialog } from '../components/PromptDialog';
+import type { RootStackParamList } from '../navigation/types';
+import { useBoard, useListsForBoard, useStore } from '../store/useStore';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'BoardDetail'>;
+
+export function BoardDetailScreen({ route, navigation }: Props) {
+  const { boardId } = route.params;
+  const board = useBoard(boardId);
+  const lists = useListsForBoard(boardId);
+  const addList = useStore(state => state.addList);
+  const [creating, setCreating] = useState(false);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({ title: board?.title ?? 'Board' });
+  }, [navigation, board?.title]);
+
+  if (!board) {
+    return (
+      <View style={styles.container}>
+        <EmptyState message="This board no longer exists." />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <ScrollView
+        horizontal
+        contentContainerStyle={styles.columns}
+        showsHorizontalScrollIndicator={false}
+      >
+        {lists.map(list => (
+          <ListColumn key={list.id} list={list} />
+        ))}
+
+        <Pressable
+          style={styles.addList}
+          onPress={() => setCreating(true)}
+          accessibilityRole="button"
+          testID="add-list"
+        >
+          <Text style={styles.addListLabel}>+ List</Text>
+        </Pressable>
+      </ScrollView>
+
+      <PromptDialog
+        visible={creating}
+        title="New list"
+        submitLabel="Create"
+        onCancel={() => setCreating(false)}
+        onSubmit={title => {
+          addList(boardId, title);
+          setCreating(false);
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  columns: {
+    padding: 16,
+    alignItems: 'flex-start',
+  },
+  addList: {
+    width: 200,
+    paddingVertical: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderStyle: 'dashed',
+    alignItems: 'center',
+  },
+  addListLabel: {
+    color: '#2563eb',
+    fontWeight: '600',
+  },
+});

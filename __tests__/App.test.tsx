@@ -1,13 +1,11 @@
-/**
- * @format
- */
-
 import React from 'react';
-import ReactTestRenderer from 'react-test-renderer';
-import App from '../App';
+import { render } from '@testing-library/react-native';
 
-test('renders correctly', async () => {
-  await ReactTestRenderer.act(() => {
-    ReactTestRenderer.create(<App />);
-  });
+import App from '../App';
+import { useStore } from '../src/store/useStore';
+
+test('renders the boards screen', async () => {
+  useStore.getState().reset();
+  const utils = await render(<App />);
+  expect(await utils.findByText(/No boards yet/i)).toBeOnTheScreen();
 });
