@@ -88,7 +88,7 @@ export function BoardDetailScreen({ navigation }: Props) {
         submitLabel="Create"
         onCancel={() => setCreating(false)}
         onSubmit={title => {
-          addList(DEFAULT_BOARD_ID, title);
+          addList(title);
           setCreating(false);
         }}
       />
