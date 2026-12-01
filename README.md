@@ -98,13 +98,20 @@ src/
   types/models.ts           Board / BoardList / Card / AppState (shared with the server)
   store/
     reducer.ts              pure reducer + createId
-    useStoreOpSQLite.ts     op-sqlite + Drizzle store: state, actions, selector hooks
+    useStoreZustand.ts      zustand + MMKV store (wired into BoardDetailScreen)
+    useStoreZustandHelper.ts
+    useStoreOpSQLite.ts     op-sqlite + Drizzle store (kept for reference)
     useStoreOpSQLiteHelper.ts
-    useStoreZustand.ts      earlier zustand + MMKV store (kept for reference)
+    useStoreWatermelonDB.ts WatermelonDB store: async actions + reactive queries
+    useStoreWatermelonDBHelper.ts
     useStoreRealm.ts        earlier Realm store (kept for reference)
   db/
     schema.ts               Drizzle table definitions (boards, board_lists, cards)
     client.ts               op-sqlite connection + migrations
+    watermelon/
+      schema.ts             WatermelonDB schema
+      models.ts             WatermelonDB models
+      index.ts              WatermelonDB database + default-board seed
   navigation/
     types.ts                RootStackParamList
     RootNavigator.tsx       native stack: Boards → BoardDetail
@@ -135,13 +142,18 @@ order only. Adding `position` is Level 1's job; adding `userId` is Level 2's.
 
 ## Architecture notes
 
-- **State** is a single zustand store (`src/store/useStoreOpSQLite.ts`). Actions and state
-  live together; components subscribe with selectors, so a board rename does not
-  re-render unrelated screens.
-- **Persistence** goes through Drizzle (`src/db/schema.ts`) on top of op-sqlite. The store
-  hydrates from SQLite on startup and queues each mutation so the UI updates immediately
-  while the row is written in order. Schema changes are generated into `drizzle/` with
-  `bun run db:generate`.
+- **State** comes from a store helper. `BoardDetailScreen` currently consumes
+  `useStoreZustandHelper`; the op-sqlite/Drizzle and WatermelonDB stores expose the same
+  action names and selector hooks on their own persistence.
+- **WatermelonDB alternative** (`src/store/useStoreWatermelonDB.ts`) keeps the same
+  actions and `useBoard` / `useListsForBoard` / `useCardsForList` hooks, but they are
+  async and reactive: writes run inside `database.write`, reads subscribe to
+  `query().observe()`. `patches/@nozbe%2Fwatermelondb@0.28.0.patch` carries the two
+  upstream fixes needed to compile it on React Native 0.88 / AGP 9.
+- **Persistence** in the op-sqlite store goes through Drizzle (`src/db/schema.ts`). That
+  store hydrates from SQLite on startup and queues each mutation so the UI updates
+  immediately while the row is written in order. Schema changes are generated into
+  `drizzle/` with `bun run db:generate`.
 - **The reducer** (`src/store/reducer.ts`) holds the pure transitions and is still unit
   tested on its own. The store delegates every action to it.
 - **Delete cascades** live in the reducer: deleting a board drops its lists and their
