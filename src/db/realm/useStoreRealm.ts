@@ -1,49 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import Realm from 'realm';
 
-import type { AppState, Board, BoardList, Card } from '../types/models';
-import { createId } from './reducer';
-import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../constants';
-
-export interface Actions {
-  addList: (title: string) => BoardList;
-  renameList: (id: string, title: string) => void;
-  deleteList: (id: string) => void;
-  addCard: (listId: string, title: string, description?: string) => Card;
-  addCards: (cards: Card[]) => void;
-  updateCard: (id: string, title: string, description?: string) => void;
-  deleteCard: (id: string) => void;
-}
-
-const boardSchema: Realm.ObjectSchema = {
-  name: 'Board',
-  primaryKey: 'id',
-  properties: {
-    id: 'string',
-    title: 'string',
-  },
-};
-
-const listSchema: Realm.ObjectSchema = {
-  name: 'BoardList',
-  primaryKey: 'id',
-  properties: {
-    id: 'string',
-    boardId: 'string',
-    title: 'string',
-  },
-};
-
-const cardSchema: Realm.ObjectSchema = {
-  name: 'Card',
-  primaryKey: 'id',
-  properties: {
-    id: 'string',
-    listId: 'string',
-    title: 'string',
-    description: 'string?',
-  },
-};
+import type { AppState, Board, BoardList, Card } from '../../types/models';
+import { createId } from '../reducer';
+import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../../constants';
+import { StoreAction } from '../../types/StoreAction';
+import { boardSchema, cardSchema, listSchema } from './schema';
 
 export const realm = new Realm({
   schema: [boardSchema, listSchema, cardSchema],
@@ -90,7 +52,7 @@ function loadState(): AppState {
   return { boards, lists, cards };
 }
 
-const actions: Actions = {
+const actions: StoreAction = {
   addList: title => {
     const list: BoardList = {
       id: createId(),
@@ -188,7 +150,7 @@ function subscribe(onStoreChange: () => void): () => void {
   };
 }
 
-export function useStoreRealm(): AppState & Actions {
+export function useStoreRealm(): AppState & StoreAction {
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return { ...state, ...actions };
 }

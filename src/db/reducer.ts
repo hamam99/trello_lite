@@ -1,11 +1,8 @@
-import type { AppState, Board, BoardList, Card } from '../types/models';
+import type { AppState, BoardList, Card } from '../types/models';
 
 export const emptyState: AppState = { boards: [], lists: [], cards: [] };
 
 export type Action =
-  | { type: 'ADD_BOARD'; board: Board }
-  | { type: 'RENAME_BOARD'; id: string; title: string }
-  | { type: 'DELETE_BOARD'; id: string }
   | { type: 'ADD_LIST'; list: BoardList }
   | { type: 'RENAME_LIST'; id: string; title: string }
   | { type: 'DELETE_LIST'; id: string }
@@ -16,28 +13,6 @@ export type Action =
 
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
-    case 'ADD_BOARD':
-      return { ...state, boards: [...state.boards, action.board] };
-
-    case 'RENAME_BOARD':
-      return {
-        ...state,
-        boards: state.boards.map(board =>
-          board.id === action.id ? { ...board, title: action.title } : board,
-        ),
-      };
-
-    case 'DELETE_BOARD': {
-      const listIds = new Set(
-        state.lists.filter(list => list.boardId === action.id).map(l => l.id),
-      );
-      return {
-        boards: state.boards.filter(board => board.id !== action.id),
-        lists: state.lists.filter(list => list.boardId !== action.id),
-        cards: state.cards.filter(card => !listIds.has(card.listId)),
-      };
-    }
-
     case 'ADD_LIST':
       return { ...state, lists: [...state.lists, action.list] };
 

@@ -10,7 +10,7 @@ import {
 import { EmptyState } from '../components/EmptyState';
 import { PromptDialog } from '../components/PromptDialog';
 import { RowActions } from '../components/RowActions';
-import { createId } from '../store/reducer';
+import { createId } from '../db/reducer';
 import type { BoardList, Card } from '../types/models';
 
 type DialogState =

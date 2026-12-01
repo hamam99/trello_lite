@@ -1,4 +1,4 @@
-import { DEFAULT_BOARD_ID } from '../constants';
+import { DEFAULT_BOARD_ID } from '../../constants';
 import { useBoard, useListsForBoard, useStoreDrizzle } from './useStoreDrizzle';
 
 const useStoreDrizzleHelper = () => {

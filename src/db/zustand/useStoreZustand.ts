@@ -3,21 +3,12 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import { createMMKV } from 'react-native-mmkv';
 
-import type { AppState, Board, BoardList, Card } from '../types/models';
-import { createId, reducer } from './reducer';
-import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../constants';
+import type { AppState, Board, BoardList, Card } from '../../types/models';
+import { createId, reducer } from '../../db/reducer';
+import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../../constants';
+import { StoreAction } from '../../types/StoreAction';
 
-export interface Actions {
-  addList: (title: string) => BoardList;
-  renameList: (id: string, title: string) => void;
-  deleteList: (id: string) => void;
-  addCard: (listId: string, title: string, description?: string) => Card;
-  addCards: (cards: Card[]) => void;
-  updateCard: (id: string, title: string, description?: string) => void;
-  deleteCard: (id: string) => void;
-}
-
-export type Store = AppState & Actions;
+export type Store = AppState & StoreAction;
 
 const STORAGE_ID = 'kanbanlab';
 const STORAGE_KEY = 'state';

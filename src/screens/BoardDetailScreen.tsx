@@ -6,7 +6,7 @@ import { ListColumn } from '../components/ListColumn';
 import { PromptDialog } from '../components/PromptDialog';
 import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../constants';
 import type { RootStackParamList } from '../navigation/types';
-import { createId } from '../store/reducer';
+import { createId } from '../db/reducer';
 import type { Board, BoardList, Card } from '../types/models';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Board'>;

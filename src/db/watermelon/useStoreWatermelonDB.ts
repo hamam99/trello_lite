@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Q } from '@nozbe/watermelondb';
 import { map } from 'rxjs';
 
-import type { Board, BoardList, Card } from '../types/models';
-import { DEFAULT_BOARD_ID } from '../constants';
+import type { Board, BoardList, Card } from '../../types/models';
+import { DEFAULT_BOARD_ID } from '../../constants';
 import {
   boardLists,
   boards,
@@ -11,12 +11,12 @@ import {
   database,
   databaseReady,
   ensureDefaultBoard,
-} from '../db/watermelon';
+} from '../../db/watermelon';
 import type {
   BoardListModel,
   BoardModel,
   CardModel,
-} from '../db/watermelon/models';
+} from '../../db/watermelon/models';
 
 export interface Actions {
   addList: (title: string) => Promise<BoardList | undefined>;
@@ -129,16 +129,14 @@ export const actions: Actions = {
     run('addCards', async () => {
       await database.write(async () => {
         for (let i = 0; i < cardsToAdd.length; i += CARDS_PER_BATCH) {
-          const batch = cardsToAdd
-            .slice(i, i + CARDS_PER_BATCH)
-            .map(card =>
-              cards.prepareCreate(record => {
-                record._raw.id = card.id;
-                record.listId = card.listId;
-                record.title = card.title;
-                record.description = card.description ?? null;
-              }),
-            );
+          const batch = cardsToAdd.slice(i, i + CARDS_PER_BATCH).map(card =>
+            cards.prepareCreate(record => {
+              record._raw.id = card.id;
+              record.listId = card.listId;
+              record.title = card.title;
+              record.description = card.description ?? null;
+            }),
+          );
           await database.batch(...batch);
         }
       });

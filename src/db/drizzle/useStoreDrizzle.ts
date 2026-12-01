@@ -2,23 +2,18 @@ import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { eq } from 'drizzle-orm';
 
-import type { AppState, Board, BoardList, Card } from '../types/models';
-import { createId, reducer } from './reducer';
-import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../constants';
-import { db, migrationsReady } from '../db/drizzle/client';
-import { boardLists, boards, cards as cardsTable } from '../db/drizzle/schema';
+import type { AppState, Board, BoardList, Card } from '../../types/models';
+import { createId, reducer } from '../../db/reducer';
+import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../../constants';
+import { db, migrationsReady } from '../../db/drizzle/client';
+import {
+  boardLists,
+  boards,
+  cards as cardsTable,
+} from '../../db/drizzle/schema';
+import { StoreAction } from '../../types/StoreAction';
 
-export interface Actions {
-  addList: (title: string) => BoardList;
-  renameList: (id: string, title: string) => void;
-  deleteList: (id: string) => void;
-  addCard: (listId: string, title: string, description?: string) => Card;
-  addCards: (cards: Card[]) => void;
-  updateCard: (id: string, title: string, description?: string) => void;
-  deleteCard: (id: string) => void;
-}
-
-export type Store = AppState & Actions;
+export type Store = AppState & StoreAction;
 
 const defaultState: AppState = {
   boards: [{ id: DEFAULT_BOARD_ID, title: DEFAULT_BOARD_TITLE }],
