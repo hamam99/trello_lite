@@ -11,7 +11,7 @@ import {
   database,
   databaseReady,
   ensureDefaultBoard,
-} from '../../db/watermelon';
+} from './client';
 import type {
   BoardListModel,
   BoardModel,
