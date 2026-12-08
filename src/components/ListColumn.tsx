@@ -26,6 +26,7 @@ interface ListColumnProps {
   deleteList: (id: string) => void;
   addCards: (cards: Card[]) => void;
   updateCard: (id: string, title: string, description?: string) => void;
+  deleteCard: (id: string) => void;
   // injectData: (listId: string) => Promise<void>;
 }
 
@@ -36,6 +37,7 @@ export function ListColumn({
   deleteList,
   renameList,
   updateCard,
+  deleteCard,
 }: ListColumnProps) {
   const [dialog, setDialog] = useState<DialogState>(null);
 
@@ -49,8 +51,8 @@ export function ListColumn({
     dialog?.mode === 'edit'
       ? dialog.card.title
       : dialog?.mode === 'renameList'
-      ? list.title
-      : '';
+        ? list.title
+        : '';
 
   const initialDescription =
     dialog?.mode === 'edit' ? dialog.card.description : '';
@@ -63,6 +65,14 @@ export function ListColumn({
     } else {
       addCards([{ id: createId(), listId: list.id, title, description }]);
     }
+    setDialog(null);
+  };
+
+  const handleDelete = () => {
+    if (dialog?.mode !== 'edit') {
+      return;
+    }
+    deleteCard(dialog.card.id);
     setDialog(null);
   };
 
@@ -143,6 +153,7 @@ export function ListColumn({
         initialDescription={initialDescription}
         onCancel={() => setDialog(null)}
         onSubmit={handleSubmit}
+        onDelete={dialog?.mode === 'edit' ? handleDelete : undefined}
       />
       {loading && (
         <View style={styles.loadingOverlay} testID={`loading-${list.id}`}>

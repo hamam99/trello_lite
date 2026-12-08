@@ -17,6 +17,7 @@ interface PromptDialogProps {
   initialDescription?: string;
   onCancel: () => void;
   onSubmit: (value: string, description?: string) => void;
+  onDelete?: () => void;
 }
 
 export function PromptDialog({
@@ -28,6 +29,7 @@ export function PromptDialog({
   initialDescription = '',
   onCancel,
   onSubmit,
+  onDelete,
 }: PromptDialogProps) {
   const [value, setValue] = useState(initialValue);
   const [description, setDescription] = useState(initialDescription);
@@ -80,6 +82,16 @@ export function PromptDialog({
             />
           ) : null}
           <View style={styles.actions}>
+            {onDelete ? (
+              <Pressable
+                onPress={onDelete}
+                style={[styles.button, styles.deleteButton]}
+                accessibilityRole="button"
+                testID="prompt-delete"
+              >
+                <Text style={styles.deleteLabel}>Delete</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               onPress={onCancel}
               style={[styles.button, styles.secondaryButton]}
@@ -156,6 +168,14 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     backgroundColor: '#e2e8f0',
+  },
+  deleteButton: {
+    backgroundColor: '#fee2e2',
+    marginRight: 'auto',
+  },
+  deleteLabel: {
+    color: '#dc2626',
+    fontWeight: '600',
   },
   disabledButton: {
     opacity: 0.5,

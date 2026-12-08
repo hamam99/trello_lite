@@ -8,6 +8,7 @@ const useStoreZustandHelper = () => {
   const deleteList = useStoreZustand(state => state.deleteList);
   const addCards = useStoreZustand(state => state.addCards);
   const updateCard = useStoreZustand(state => state.updateCard);
+  const deleteCard = useStoreZustand(state => state.deleteCard);
   const lists = useListsForBoard(DEFAULT_BOARD_ID);
   const board = useBoard(DEFAULT_BOARD_ID);
 
@@ -20,6 +21,7 @@ const useStoreZustandHelper = () => {
     updateCard,
     lists,
     board,
+    deleteCard,
   };
 };
 
