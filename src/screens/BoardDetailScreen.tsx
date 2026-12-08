@@ -12,13 +12,14 @@ import type { Board, BoardList, Card } from '../types/models';
 type Props = NativeStackScreenProps<RootStackParamList, 'Board'>;
 
 export function BoardDetailScreen({ navigation }: Props) {
+  const [creating, setCreating] = useState(false);
+
   const [board] = useState<Board>({
     id: DEFAULT_BOARD_ID,
     title: DEFAULT_BOARD_TITLE,
   });
   const [lists, setLists] = useState<BoardList[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
-  const [creating, setCreating] = useState(false);
 
   const addList = (title: string) => {
     setLists(prev => [...prev, { id: createId(), boardId: board.id, title }]);
@@ -47,6 +48,10 @@ export function BoardDetailScreen({ navigation }: Props) {
     );
   };
 
+  const deleteCard = (id: string) => {
+    setCards(prev => prev.filter(card => card.id !== id));
+  };
+
   useLayoutEffect(() => {
     navigation.setOptions({ title: board?.title });
   }, [navigation, board?.title]);
@@ -68,6 +73,7 @@ export function BoardDetailScreen({ navigation }: Props) {
             deleteList={deleteList}
             addCards={addCards}
             updateCard={updateCard}
+            deleteCard={deleteCard}
           />
         )}
         ListFooterComponent={
