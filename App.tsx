@@ -4,8 +4,10 @@ import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { RootNavigator } from './src/navigation/RootNavigator';
+import { usePerformanceMonitorDevTools } from '@rozenite/performance-monitor-plugin';
 
 function App() {
+  usePerformanceMonitorDevTools();
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" />
