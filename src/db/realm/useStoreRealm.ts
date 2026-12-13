@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import Realm from 'realm';
 
 import type { AppState, Board, BoardList, Card } from '../../types/models';
@@ -165,4 +165,39 @@ export function useListsForBoard(boardId: string): BoardList[] {
 
 export function useCardsForList(listId: string): Card[] {
   return useStoreRealm().cards.filter(card => card.listId === listId);
+}
+
+export function useFilteredBoard(
+  boardId: string,
+  query = '',
+): { lists: BoardList[]; cardsByList: Record<string, Card[]> } {
+  const normalizedQuery = query.trim().toLowerCase();
+  const { cards } = useStoreRealm();
+
+  const lists = useListsForBoard(boardId);
+  const listIds = new Set(lists.map(list => list.id));
+
+  const cardsByList: Record<string, Card[]> = {};
+  for (const card of cards) {
+    if (!listIds.has(card.listId)) {
+      continue;
+    }
+    if (normalizedQuery && !matchesCardQuery(card, normalizedQuery)) {
+      continue;
+    }
+    (cardsByList[card.listId] ??= []).push(card);
+  }
+
+  const filteredLists = normalizedQuery
+    ? lists.filter(list => cardsByList[list.id]?.length)
+    : lists;
+
+  return { lists: filteredLists, cardsByList };
+}
+
+export function matchesCardQuery(card: Card, normalizedQuery: string): boolean {
+  return (
+    card.title.toLowerCase().includes(normalizedQuery) ||
+    (card.description ?? '').toLowerCase().includes(normalizedQuery)
+  );
 }
