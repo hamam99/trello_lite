@@ -1,13 +1,14 @@
-import React, { useLayoutEffect, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { ListColumn } from '../components/ListColumn';
+import { ListColumn, ListColumnProps } from '../components/ListColumn';
 import { PromptDialog } from '../components/PromptDialog';
 import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../constants';
 import type { RootStackParamList } from '../navigation/types';
-import { createId } from '../db/reducer';
 import type { Board, BoardList, Card } from '../types/models';
+import { SearchInput } from '../components/SearchInput';
+import { createId } from '../db/reducer';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Board'>;
 
@@ -20,6 +21,42 @@ export function BoardDetailScreen({ navigation }: Props) {
   });
   const [lists, setLists] = useState<BoardList[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
+
+  const [query, setQuery] = useState<string>('');
+
+  const filteredList = useMemo<BoardList[]>(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    if (normalizedQuery.length <= 0) {
+      return lists;
+    }
+
+    return lists.filter(list =>
+      cards.some(
+        card =>
+          card.listId === list.id &&
+          (card.title.toLowerCase().includes(normalizedQuery) ||
+            (card.description ?? '').toLowerCase().includes(normalizedQuery)),
+      ),
+    );
+  }, [lists, cards, query]);
+
+  const cardsByList = useMemo<Record<string, Card[]>>(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    const grouped: Record<string, Card[]> = {};
+
+    for (const card of cards) {
+      if (
+        normalizedQuery &&
+        !card.title.toLowerCase().includes(normalizedQuery) &&
+        !(card.description ?? '').toLowerCase().includes(normalizedQuery)
+      ) {
+        continue;
+      }
+      (grouped[card.listId] ??= []).push(card);
+    }
+
+    return grouped;
+  }, [cards, query]);
 
   const addList = (title: string) => {
     setLists(prev => [...prev, { id: createId(), boardId: board.id, title }]);
@@ -58,24 +95,31 @@ export function BoardDetailScreen({ navigation }: Props) {
 
   return (
     <View style={styles.container}>
+      <View style={styles.searchBar}>
+        <SearchInput onChangeText={setQuery} value={query} />
+      </View>
       <FlatList
         horizontal
-        data={lists}
+        data={filteredList}
         keyExtractor={list => list.id}
         style={styles.columnsList}
         contentContainerStyle={styles.columns}
         showsHorizontalScrollIndicator={false}
-        renderItem={({ item }) => (
-          <ListColumn
-            list={item}
-            cards={cards.filter(card => card.listId === item.id)}
-            renameList={renameList}
-            deleteList={deleteList}
-            addCards={addCards}
-            updateCard={updateCard}
-            deleteCard={deleteCard}
-          />
-        )}
+        renderItem={({ item }) => {
+          return (
+            <FilteredListColumn
+              useCardsForList={useCardsForListBase}
+              list={item}
+              query={query}
+              cards={cardsByList[item.id] ?? []}
+              renameList={renameList}
+              deleteList={deleteList}
+              addCards={addCards}
+              updateCard={updateCard}
+              deleteCard={deleteCard}
+            />
+          );
+        }}
         ListFooterComponent={
           <Pressable
             style={styles.addList}
@@ -102,10 +146,40 @@ export function BoardDetailScreen({ navigation }: Props) {
   );
 }
 
+type FilteredListColumnProps = ListColumnProps & {
+  query: string;
+  useCardsForList: (listId: string, query?: string) => Card[];
+};
+
+function FilteredListColumn({
+  list,
+  query,
+  cards,
+  useCardsForList,
+  ...actions
+}: FilteredListColumnProps) {
+  const ownCards = useCardsForList(list.id, query.trim());
+  return (
+    <ListColumn
+      {...actions}
+      list={list}
+      cards={query.trim() ? cards : ownCards}
+    />
+  );
+}
+
+const useCardsForListBase = (listId: string, query?: string): Card[] => {
+  return [];
+};
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',
+  },
+  searchBar: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
   },
   columnsList: {
     flex: 1,
