@@ -1,16 +1,34 @@
+import { useState } from 'react';
+
 import { DEFAULT_BOARD_ID } from '../../constants';
-import { useBoard, useListsForBoard, useStoreZustand } from './useStoreZustand';
+import {
+  useBoard,
+  useCardsForList,
+  useFilteredBoard,
+  useListsForBoard,
+  useStoreZustand,
+} from './useStoreZustand';
 
 const useStoreZustandHelper = () => {
-  const cards = useStoreZustand(state => state.cards);
-  const addList = useStoreZustand(state => state.addList);
-  const renameList = useStoreZustand(state => state.renameList);
-  const deleteList = useStoreZustand(state => state.deleteList);
-  const addCards = useStoreZustand(state => state.addCards);
-  const updateCard = useStoreZustand(state => state.updateCard);
-  const deleteCard = useStoreZustand(state => state.deleteCard);
+  const [query, setQuery] = useState<string>('');
+
+  const {
+    cards,
+    addCards,
+    addList,
+    deleteCard,
+    deleteList,
+    renameList,
+    updateCard,
+  } = useStoreZustand(state => state);
+
   const lists = useListsForBoard(DEFAULT_BOARD_ID);
   const board = useBoard(DEFAULT_BOARD_ID);
+
+  const { lists: filteredList, cardsByList } = useFilteredBoard(
+    DEFAULT_BOARD_ID,
+    query,
+  );
 
   return {
     cards,
@@ -22,7 +40,13 @@ const useStoreZustandHelper = () => {
     lists,
     board,
     deleteCard,
+    query,
+    setQuery,
+    filteredList,
+    cardsByList,
   };
 };
 
 export default useStoreZustandHelper;
+
+export { useCardsForList as useCardsForListZustand };

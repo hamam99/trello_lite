@@ -7,6 +7,7 @@ import type { AppState, Board, BoardList, Card } from '../../types/models';
 import { createId, reducer } from '../../db/reducer';
 import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../../constants';
 import { StoreAction } from '../../types/StoreAction';
+import { useMemo } from 'react';
 
 export type Store = AppState & StoreAction;
 
@@ -91,6 +92,73 @@ export function useListsForBoard(boardId: string): BoardList[] {
 
 export function useCardsForList(listId: string): Card[] {
   return useStoreZustand(
-    useShallow(state => state.cards.filter(card => card.listId === listId)),
+    useShallow(state => {
+      const listCards = state.cards.filter(card => card.listId === listId);
+      return listCards;
+    }),
+  );
+}
+
+export function useFilteredListsForBoard(
+  boardId: string,
+  query = '',
+): BoardList[] {
+  const normalizedQuery = query.trim().toLowerCase();
+
+  return useStoreZustand(
+    useShallow(state => {
+      const boardLists = state.lists.filter(list => list.boardId === boardId);
+
+      if (!normalizedQuery) {
+        return boardLists;
+      }
+
+      return boardLists.filter(list =>
+        state.cards.some(
+          card =>
+            card.listId === list.id && matchesCardQuery(card, normalizedQuery),
+        ),
+      );
+    }),
+  );
+}
+
+export function useFilteredBoard(
+  boardId: string,
+  query = '',
+): { lists: BoardList[]; cardsByList: Record<string, Card[]> } {
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const lists = useListsForBoard(boardId);
+  const cards = useStoreZustand(state => state.cards);
+
+  const cardsByList = useMemo(() => {
+    const listIds = new Set(lists.map(list => list.id));
+    const grouped: Record<string, Card[]> = {};
+
+    for (const card of cards) {
+      if (!listIds.has(card.listId)) {
+        continue;
+      }
+      if (normalizedQuery && !matchesCardQuery(card, normalizedQuery)) {
+        continue;
+      }
+      (grouped[card.listId] ??= []).push(card);
+    }
+
+    return grouped;
+  }, [cards, lists, normalizedQuery]);
+
+  const filteredLists = normalizedQuery
+    ? lists.filter(list => cardsByList[list.id]?.length)
+    : lists;
+
+  return { lists: filteredLists, cardsByList };
+}
+
+export function matchesCardQuery(card: Card, normalizedQuery: string): boolean {
+  return (
+    card.title.toLowerCase().includes(normalizedQuery) ||
+    (card.description ?? '').toLowerCase().includes(normalizedQuery)
   );
 }
