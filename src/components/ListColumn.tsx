@@ -19,9 +19,9 @@ type DialogState =
   | { mode: 'renameList' }
   | null;
 
-interface ListColumnProps {
+export interface ListColumnProps {
   list: BoardList;
-  cards: Card[];
+  cards?: Card[];
   renameList: (id: string, title: string) => void;
   deleteList: (id: string) => void;
   addCards: (cards: Card[]) => void;
@@ -51,8 +51,8 @@ export function ListColumn({
     dialog?.mode === 'edit'
       ? dialog.card.title
       : dialog?.mode === 'renameList'
-        ? list.title
-        : '';
+      ? list.title
+      : '';
 
   const initialDescription =
     dialog?.mode === 'edit' ? dialog.card.description : '';
@@ -79,7 +79,7 @@ export function ListColumn({
   const injectData = useCallback(async () => {
     setLoading(true);
     await new Promise(resolve => setTimeout(resolve, 50));
-    const batch: Card[] = Array.from({ length: 10000 }, (_, i) => ({
+    const batch: Card[] = Array.from({ length: 100000 }, (_, i) => ({
       id: createId(),
       listId: list.id,
       title: `title-${i + 1}`,
@@ -141,7 +141,7 @@ export function ListColumn({
         accessibilityRole="button"
         testID={`inject-500-${list.id}`}
       >
-        <Text style={styles.addCardLabel}>Inject 10K data</Text>
+        <Text style={styles.addCardLabel}>Inject 10K+ data</Text>
       </Pressable>
 
       <PromptDialog
@@ -158,7 +158,7 @@ export function ListColumn({
       {loading && (
         <View style={styles.loadingOverlay} testID={`loading-${list.id}`}>
           <ActivityIndicator color="#2563eb" size="large" />
-          <Text style={styles.loadingLabel}>Adding 10,000 cards…</Text>
+          <Text style={styles.loadingLabel}>Adding cards…</Text>
         </View>
       )}
     </View>
