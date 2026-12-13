@@ -1,6 +1,6 @@
+import { useEffect, useState } from 'react';
 import { create } from 'zustand';
-import { useShallow } from 'zustand/react/shallow';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray, like, or } from 'drizzle-orm';
 
 import type { AppState, Board, BoardList, Card } from '../../types/models';
 import { createId, reducer } from '../../db/reducer';
@@ -12,8 +12,12 @@ import {
   cards as cardsTable,
 } from '../../db/drizzle/schema';
 import { StoreAction } from '../../types/StoreAction';
+import { useShallow } from 'zustand/shallow';
 
-export type Store = AppState & StoreAction;
+export type Store = AppState &
+  StoreAction & {
+    revision: number;
+  };
 
 const defaultState: AppState = {
   boards: [{ id: DEFAULT_BOARD_ID, title: DEFAULT_BOARD_TITLE }],
@@ -64,11 +68,12 @@ async function insertCards(cards: Card[]): Promise<void> {
   });
 }
 
+// Cards are too large to keep in memory. Only boards and lists are hydrated
+// into the store; every card read goes through SQLite.
 async function loadState(): Promise<AppState> {
-  const [boardRows, listRows, cardRows] = await Promise.all([
+  const [boardRows, listRows] = await Promise.all([
     db.select().from(boards),
     db.select().from(boardLists),
-    db.select().from(cardsTable),
   ]);
 
   return {
@@ -78,17 +83,13 @@ async function loadState(): Promise<AppState> {
       boardId: list.boardId,
       title: list.title,
     })),
-    cards: cardRows.map(card => ({
-      id: card.id,
-      listId: card.listId,
-      title: card.title,
-      description: card.description ?? undefined,
-    })),
+    cards: [],
   };
 }
 
 export const useStoreDrizzle = create<Store>()(set => ({
   ...defaultState,
+  revision: 0,
 
   addList: title => {
     const list: BoardList = {
@@ -97,14 +98,20 @@ export const useStoreDrizzle = create<Store>()(set => ({
       title,
     };
     mutationCount += 1;
-    set(state => reducer(state, { type: 'ADD_LIST', list }));
+    set(state => ({
+      ...reducer(state, { type: 'ADD_LIST', list }),
+      revision: state.revision + 1,
+    }));
     enqueueWrite(() => db.insert(boardLists).values(list));
     return list;
   },
 
   renameList: (id, title) => {
     mutationCount += 1;
-    set(state => reducer(state, { type: 'RENAME_LIST', id, title }));
+    set(state => ({
+      ...reducer(state, { type: 'RENAME_LIST', id, title }),
+      revision: state.revision + 1,
+    }));
     enqueueWrite(() =>
       db.update(boardLists).set({ title }).where(eq(boardLists.id, id)),
     );
@@ -112,7 +119,10 @@ export const useStoreDrizzle = create<Store>()(set => ({
 
   deleteList: id => {
     mutationCount += 1;
-    set(state => reducer(state, { type: 'DELETE_LIST', id }));
+    set(state => ({
+      ...reducer(state, { type: 'DELETE_LIST', id }),
+      revision: state.revision + 1,
+    }));
     enqueueWrite(async () => {
       await db.transaction(async tx => {
         await tx.delete(cardsTable).where(eq(cardsTable.listId, id));
@@ -124,7 +134,7 @@ export const useStoreDrizzle = create<Store>()(set => ({
   addCard: (listId, title, description) => {
     const card: Card = { id: createId(), listId, title, description };
     mutationCount += 1;
-    set(state => reducer(state, { type: 'ADD_CARD', card }));
+    set(state => ({ ...state, revision: state.revision + 1 }));
     enqueueWrite(() =>
       db.insert(cardsTable).values({
         id: card.id,
@@ -141,15 +151,13 @@ export const useStoreDrizzle = create<Store>()(set => ({
       return;
     }
     mutationCount += 1;
-    set(state => reducer(state, { type: 'ADD_CARDS', cards }));
+    set(state => ({ ...state, revision: state.revision + 1 }));
     enqueueWrite(() => insertCards(cards));
   },
 
   updateCard: (id, title, description) => {
     mutationCount += 1;
-    set(state =>
-      reducer(state, { type: 'UPDATE_CARD', id, title, description }),
-    );
+    set(state => ({ ...state, revision: state.revision + 1 }));
     enqueueWrite(() =>
       db
         .update(cardsTable)
@@ -160,7 +168,7 @@ export const useStoreDrizzle = create<Store>()(set => ({
 
   deleteCard: id => {
     mutationCount += 1;
-    set(state => reducer(state, { type: 'DELETE_CARD', id }));
+    set(state => ({ ...state, revision: state.revision + 1 }));
     enqueueWrite(() => db.delete(cardsTable).where(eq(cardsTable.id, id)));
   },
 }));
@@ -198,8 +206,135 @@ export function useListsForBoard(boardId: string): BoardList[] {
   );
 }
 
+function useRevision(): number {
+  return useStoreDrizzle(state => state.revision);
+}
+
 export function useCardsForList(listId: string): Card[] {
-  return useStoreDrizzle(
-    useShallow(state => state.cards.filter(card => card.listId === listId)),
+  const revision = useRevision();
+  const [cards, setCards] = useState<Card[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const startMutation = mutationCount;
+
+    const run = async () => {
+      await writeQueue;
+
+      const rows = await db
+        .select()
+        .from(cardsTable)
+        .where(eq(cardsTable.listId, listId));
+
+      if (cancelled || mutationCount !== startMutation) {
+        return;
+      }
+
+      setCards(
+        rows.map(row => ({
+          id: row.id,
+          listId: row.listId,
+          title: row.title,
+          description: row.description ?? undefined,
+        })),
+      );
+    };
+
+    run().catch(error => {
+      console.warn('[useStoreOpSQLite] Failed to load cards for list', error);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [listId, revision]);
+
+  return cards;
+}
+
+// One SQL query resolves both the matching lists and their matching cards:
+// a keystroke no longer runs a query per column (N+1). The result is grouped
+// by listId so each column can read its slice without another round-trip.
+export function useFilteredBoard(
+  boardId: string,
+  query = '',
+): { lists: BoardList[]; cardsByList: Record<string, Card[]> } {
+  const normalizedQuery = query.trim().toLowerCase();
+  const revision = useRevision();
+  const [cardsByList, setCardsByList] = useState<Record<string, Card[]>>({});
+
+  const lists = useListsForBoard(boardId);
+
+  useEffect(() => {
+    if (!normalizedQuery) {
+      setCardsByList({});
+      return;
+    }
+
+    let cancelled = false;
+    const startMutation = mutationCount;
+
+    const run = async () => {
+      await writeQueue;
+
+      const rows = await db
+        .select({
+          id: cardsTable.id,
+          listId: cardsTable.listId,
+          title: cardsTable.title,
+          description: cardsTable.description,
+        })
+        .from(cardsTable)
+        .where(
+          and(
+            inArray(
+              cardsTable.listId,
+              lists.map(list => list.id),
+            ),
+            cardQueryCondition(normalizedQuery),
+          ),
+        );
+
+      if (cancelled || mutationCount !== startMutation) {
+        return;
+      }
+
+      const grouped: Record<string, Card[]> = {};
+      for (const row of rows) {
+        (grouped[row.listId] ??= []).push({
+          id: row.id,
+          listId: row.listId,
+          title: row.title,
+          description: row.description ?? undefined,
+        });
+      }
+      setCardsByList(grouped);
+    };
+
+    run().catch(error => {
+      console.warn('[useStoreOpSQLite] Failed to filter board', error);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [lists, normalizedQuery, revision]);
+
+  const filteredLists = normalizedQuery
+    ? lists.filter(list => cardsByList[list.id]?.length)
+    : lists;
+
+  return { lists: filteredLists, cardsByList };
+}
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, match => `\\${match}`);
+}
+
+function cardQueryCondition(normalizedQuery: string) {
+  const pattern = `%${escapeLike(normalizedQuery)}%`;
+  return or(
+    like(cardsTable.title, pattern),
+    like(cardsTable.description, pattern),
   );
 }
