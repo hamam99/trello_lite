@@ -99,30 +99,6 @@ export function useCardsForList(listId: string): Card[] {
   );
 }
 
-export function useFilteredListsForBoard(
-  boardId: string,
-  query = '',
-): BoardList[] {
-  const normalizedQuery = query.trim().toLowerCase();
-
-  return useStoreZustand(
-    useShallow(state => {
-      const boardLists = state.lists.filter(list => list.boardId === boardId);
-
-      if (!normalizedQuery) {
-        return boardLists;
-      }
-
-      return boardLists.filter(list =>
-        state.cards.some(
-          card =>
-            card.listId === list.id && matchesCardQuery(card, normalizedQuery),
-        ),
-      );
-    }),
-  );
-}
-
 export function useFilteredBoard(
   boardId: string,
   query = '',
