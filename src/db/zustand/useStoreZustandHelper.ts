@@ -20,6 +20,7 @@ const useStoreZustandHelper = () => {
     deleteList,
     renameList,
     updateCard,
+    timingLogs,
   } = useStoreZustand(state => state);
 
   const lists = useListsForBoard(DEFAULT_BOARD_ID);
@@ -44,6 +45,7 @@ const useStoreZustandHelper = () => {
     setQuery,
     filteredList,
     cardsByList,
+    timingLogs,
   };
 };
 

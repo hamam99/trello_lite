@@ -19,6 +19,7 @@ const useStoreRealmHelper = () => {
     addCards,
     updateCard,
     deleteCard,
+    timingLogs,
   } = useStoreRealm();
 
   const lists = useListsForBoard(DEFAULT_BOARD_ID);
@@ -43,6 +44,7 @@ const useStoreRealmHelper = () => {
     cardsByList,
     query,
     setQuery,
+    timingLogs,
   };
 };
 

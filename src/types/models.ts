@@ -26,3 +26,14 @@ export interface AppState {
   lists: BoardList[];
   cards: Card[];
 }
+
+export type TimingOperation =
+  | 'Bulk Insert Cards'
+  | 'Filter Cards'
+  | 'Delete Card'
+  | 'Update Card';
+
+export interface TimingLog {
+  operation: TimingOperation;
+  durationMs: number;
+}

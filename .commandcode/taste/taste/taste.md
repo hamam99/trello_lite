@@ -8,3 +8,4 @@
 - Wants store selector hooks (e.g. `useBoard`, `useListsForBoard`, `useCardsForList`) to read through real Drizzle queries against the DB, not by filtering in-memory store state — "replace these using db query from drizzle". Confidence: 0.7
 - Wants data filtering/search logic to live inside the store selector hooks themselves (e.g. `useListsForBoard` taking a query) rather than being derived ad hoc in screens/components — "Add search filter here". Confidence: 0.7
 - Cares about performance and treats refactors that make existing behavior slower as a bug to fix, not an acceptable trade-off. Confidence: 0.7
+- When instrumenting an operation with timing/perf logging, the measurement must span the entire operation (all its steps and derived computations, e.g. both grouping and the list filtering) in one scope — timing only part of it is treated as a mistake. Confidence: 0.6

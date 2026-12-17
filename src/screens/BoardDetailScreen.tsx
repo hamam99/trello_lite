@@ -4,6 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { ListColumn, ListColumnProps } from '../components/ListColumn';
 import { PromptDialog } from '../components/PromptDialog';
+import { TimingLogModal, TimingLog } from '../components/TimingLogModal';
 import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../constants';
 import type { RootStackParamList } from '../navigation/types';
 import type { Board, BoardList, Card } from '../types/models';
@@ -14,11 +15,13 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Board'>;
 
 export function BoardDetailScreen({ navigation }: Props) {
   const [creating, setCreating] = useState(false);
+  const [timingVisible, setTimingVisible] = useState(false);
 
   const [board] = useState<Board>({
     id: DEFAULT_BOARD_ID,
     title: DEFAULT_BOARD_TITLE,
   });
+
   const [lists, setLists] = useState<BoardList[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
 
@@ -142,6 +145,21 @@ export function BoardDetailScreen({ navigation }: Props) {
           setCreating(false);
         }}
       />
+
+      <Pressable
+        style={styles.timingButton}
+        onPress={() => setTimingVisible(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Timing Log"
+        testID="timing-log-button"
+      >
+        <Text style={styles.timingButtonLabel}>Timing Log</Text>
+      </Pressable>
+
+      <TimingLogModal
+        visible={timingVisible}
+        onClose={() => setTimingVisible(false)}
+      />
     </View>
   );
 }
@@ -200,6 +218,25 @@ const styles = StyleSheet.create({
   },
   addListLabel: {
     color: '#2563eb',
+    fontWeight: '600',
+  },
+  timingButton: {
+    position: 'absolute',
+    right: 24,
+    bottom: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 24,
+    backgroundColor: '#2563eb',
+    zIndex: 50,
+    elevation: 4,
+    shadowColor: '#0f172a',
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  timingButtonLabel: {
+    color: '#ffffff',
     fontWeight: '600',
   },
 });

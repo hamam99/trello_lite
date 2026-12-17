@@ -1,8 +1,16 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import Realm from 'realm';
 
-import type { AppState, Board, BoardList, Card } from '../../types/models';
+import type {
+  AppState,
+  Board,
+  BoardList,
+  Card,
+  TimingLog,
+  TimingOperation,
+} from '../../types/models';
 import { createId } from '../reducer';
+import { upsertTimingLog } from '../timing';
 import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../../constants';
 import { StoreAction } from '../../types/StoreAction';
 import { boardSchema, cardSchema, listSchema } from './schema';
@@ -25,6 +33,17 @@ const defaultState: AppState = {
   lists: [],
   cards: [],
 };
+
+let timingLogs: TimingLog[] = [];
+const timingListeners = new Set<() => void>();
+
+export function recordTiming(
+  operation: TimingOperation,
+  durationMs: number,
+): void {
+  timingLogs = upsertTimingLog(timingLogs, operation, durationMs);
+  timingListeners.forEach(listener => listener());
+}
 
 function loadState(): AppState {
   const boards = realm.objects<Board>('Board').map(board => ({
@@ -98,6 +117,7 @@ const actions: StoreAction = {
   },
 
   addCards: cards => {
+    const startedAt = Date.now();
     realm.write(() => {
       for (const card of cards) {
         realm.create('Card', {
@@ -108,9 +128,11 @@ const actions: StoreAction = {
         });
       }
     });
+    recordTiming('Bulk Insert Cards', Date.now() - startedAt);
   },
 
   updateCard: (id, title, description) => {
+    const startedAt = Date.now();
     realm.write(() => {
       realm.create(
         'Card',
@@ -118,15 +140,18 @@ const actions: StoreAction = {
         Realm.UpdateMode.Modified,
       );
     });
+    recordTiming('Update Card', Date.now() - startedAt);
   },
 
   deleteCard: id => {
+    const startedAt = Date.now();
     realm.write(() => {
       const card = realm.objectForPrimaryKey<Card>('Card', id);
       if (card) {
         realm.delete(card);
       }
     });
+    recordTiming('Delete Card', Date.now() - startedAt);
   },
 };
 
@@ -145,14 +170,17 @@ function subscribe(onStoreChange: () => void): () => void {
     onStoreChange();
   };
   realm.addListener('change', listener);
+  timingListeners.add(onStoreChange);
   return () => {
     realm.removeListener('change', listener);
+    timingListeners.delete(onStoreChange);
   };
 }
 
-export function useStoreRealm(): AppState & StoreAction {
+export function useStoreRealm(): AppState &
+  StoreAction & { timingLogs: TimingLog[] } {
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  return { ...state, ...actions };
+  return { ...state, ...actions, timingLogs };
 }
 
 export function useBoard(boardId: string): Board | undefined {
@@ -175,22 +203,37 @@ export function useFilteredBoard(
   const { cards } = useStoreRealm();
 
   const lists = useListsForBoard(boardId);
-  const listIds = new Set(lists.map(list => list.id));
+  const filterDurationRef = useRef(0);
 
-  const cardsByList: Record<string, Card[]> = {};
-  for (const card of cards) {
-    if (!listIds.has(card.listId)) {
-      continue;
-    }
-    if (normalizedQuery && !matchesCardQuery(card, normalizedQuery)) {
-      continue;
-    }
-    (cardsByList[card.listId] ??= []).push(card);
-  }
+  const { cardsByList, filteredLists } = useMemo(() => {
+    const startedAt = Date.now();
+    const listIds = new Set(lists.map(list => list.id));
 
-  const filteredLists = normalizedQuery
-    ? lists.filter(list => cardsByList[list.id]?.length)
-    : lists;
+    const grouped: Record<string, Card[]> = {};
+    for (const card of cards) {
+      if (!listIds.has(card.listId)) {
+        continue;
+      }
+      if (normalizedQuery && !matchesCardQuery(card, normalizedQuery)) {
+        continue;
+      }
+      (grouped[card.listId] ??= []).push(card);
+    }
+
+    const filtered = normalizedQuery
+      ? lists.filter(list => grouped[list.id]?.length)
+      : lists;
+
+    filterDurationRef.current = Date.now() - startedAt;
+    return { cardsByList: grouped, filteredLists: filtered };
+  }, [cards, lists, normalizedQuery]);
+
+  useEffect(() => {
+    if (!normalizedQuery) {
+      return;
+    }
+    recordTiming('Filter Cards', filterDurationRef.current);
+  }, [cardsByList, filteredLists, normalizedQuery]);
 
   return { lists: filteredLists, cardsByList };
 }

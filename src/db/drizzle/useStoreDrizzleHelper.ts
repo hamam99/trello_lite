@@ -17,6 +17,7 @@ const useStoreDrizzleHelper = () => {
   const deleteList = useStoreDrizzle(state => state.deleteList);
   const updateCard = useStoreDrizzle(state => state.updateCard);
   const deleteCard = useStoreDrizzle(state => state.deleteCard);
+  const timingLogs = useStoreDrizzle(state => state.timingLogs);
 
   const lists = useListsForBoard(DEFAULT_BOARD_ID);
   const board = useBoard(DEFAULT_BOARD_ID);
@@ -38,6 +39,7 @@ const useStoreDrizzleHelper = () => {
     query,
     filteredList,
     cardsByList,
+    timingLogs,
   };
 };
 

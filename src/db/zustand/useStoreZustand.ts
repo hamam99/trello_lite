@@ -3,13 +3,25 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import { createMMKV } from 'react-native-mmkv';
 
-import type { AppState, Board, BoardList, Card } from '../../types/models';
+import type {
+  AppState,
+  Board,
+  BoardList,
+  Card,
+  TimingLog,
+  TimingOperation,
+} from '../../types/models';
 import { createId, reducer } from '../../db/reducer';
+import { upsertTimingLog } from '../timing';
 import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../../constants';
 import { StoreAction } from '../../types/StoreAction';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
-export type Store = AppState & StoreAction;
+export type Store = AppState &
+  StoreAction & {
+    timingLogs: TimingLog[];
+    recordTiming: (operation: TimingOperation, durationMs: number) => void;
+  };
 
 const STORAGE_ID = 'kanbanlab';
 const STORAGE_KEY = 'state';
@@ -22,22 +34,33 @@ const defaultState: AppState = {
   cards: [],
 };
 
+let mmkvLogTime = 0;
 const mmkvStorage = {
   setItem: (name: string, value: string) => {
+    const startedAt = Date.now();
     storage.set(name, value);
+    mmkvLogTime += Date.now() - startedAt;
+    console.log('mmkvLogTime', mmkvLogTime);
   },
   getItem: (name: string) => {
     return storage.getString(name) ?? null;
   },
   removeItem: (name: string) => {
+    const startedAt = Date.now();
     storage.remove(name);
+    mmkvLogTime += Date.now() - startedAt;
   },
 };
 
 export const useStoreZustand = create<Store>()(
   persist(
-    set => ({
+    (set, get) => ({
       ...defaultState,
+      timingLogs: [],
+      recordTiming: (operation, durationMs) =>
+        set(state => ({
+          timingLogs: upsertTimingLog(state.timingLogs, operation, durationMs),
+        })),
       addList: title => {
         const list: BoardList = {
           id: createId(),
@@ -60,16 +83,34 @@ export const useStoreZustand = create<Store>()(
         return card;
       },
 
-      addCards: cards =>
-        set(state => reducer(state, { type: 'ADD_CARDS', cards })),
+      addCards: cards => {
+        if (cards.length === 0) {
+          return;
+        }
+        mmkvLogTime = 0;
+        const startedAt = Date.now();
+        set(state => reducer(state, { type: 'ADD_CARDS', cards }));
+        get().recordTiming(
+          'Bulk Insert Cards',
+          Date.now() - startedAt + mmkvLogTime,
+        );
+      },
 
-      updateCard: (id, title, description) =>
+      updateCard: (id, title, description) => {
+        mmkvLogTime = 0;
+        const startedAt = Date.now();
         set(state =>
           reducer(state, { type: 'UPDATE_CARD', id, title, description }),
-        ),
+        );
+        get().recordTiming('Update Card', Date.now() - startedAt + mmkvLogTime);
+      },
 
-      deleteCard: id =>
-        set(state => reducer(state, { type: 'DELETE_CARD', id })),
+      deleteCard: id => {
+        mmkvLogTime = 0;
+        const startedAt = Date.now();
+        set(state => reducer(state, { type: 'DELETE_CARD', id }));
+        get().recordTiming('Delete Card', Date.now() - startedAt + mmkvLogTime);
+      },
     }),
     {
       name: STORAGE_KEY,
@@ -107,8 +148,10 @@ export function useFilteredBoard(
 
   const lists = useListsForBoard(boardId);
   const cards = useStoreZustand(state => state.cards);
+  const filterDurationRef = useRef(0);
 
-  const cardsByList = useMemo(() => {
+  const { cardsByList, filteredLists } = useMemo(() => {
+    const startedAt = Date.now();
     const listIds = new Set(lists.map(list => list.id));
     const grouped: Record<string, Card[]> = {};
 
@@ -122,12 +165,22 @@ export function useFilteredBoard(
       (grouped[card.listId] ??= []).push(card);
     }
 
-    return grouped;
+    const filtered = normalizedQuery
+      ? lists.filter(list => grouped[list.id]?.length)
+      : lists;
+
+    filterDurationRef.current = Date.now() - startedAt;
+    return { cardsByList: grouped, filteredLists: filtered };
   }, [cards, lists, normalizedQuery]);
 
-  const filteredLists = normalizedQuery
-    ? lists.filter(list => cardsByList[list.id]?.length)
-    : lists;
+  useEffect(() => {
+    if (!normalizedQuery) {
+      return;
+    }
+    useStoreZustand
+      .getState()
+      .recordTiming('Filter Cards', filterDurationRef.current);
+  }, [cardsByList, filteredLists, normalizedQuery]);
 
   return { lists: filteredLists, cardsByList };
 }

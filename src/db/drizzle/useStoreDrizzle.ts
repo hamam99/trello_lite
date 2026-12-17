@@ -1,8 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { and, eq, inArray, like, or } from 'drizzle-orm';
 
-import type { AppState, Board, BoardList, Card } from '../../types/models';
+import type {
+  AppState,
+  Board,
+  BoardList,
+  Card,
+  TimingLog,
+  TimingOperation,
+} from '../../types/models';
 import { createId, reducer } from '../../db/reducer';
 import { DEFAULT_BOARD_ID, DEFAULT_BOARD_TITLE } from '../../constants';
 import { db, migrationsReady } from '../../db/drizzle/client';
@@ -13,10 +20,13 @@ import {
 } from '../../db/drizzle/schema';
 import { StoreAction } from '../../types/StoreAction';
 import { useShallow } from 'zustand/shallow';
+import { upsertTimingLog } from '../timing';
 
 export type Store = AppState &
   StoreAction & {
     revision: number;
+    timingLogs: TimingLog[];
+    recordTiming: (operation: TimingOperation, durationMs: number) => void;
   };
 
 const defaultState: AppState = {
@@ -87,9 +97,14 @@ async function loadState(): Promise<AppState> {
   };
 }
 
-export const useStoreDrizzle = create<Store>()(set => ({
+export const useStoreDrizzle = create<Store>()((set, get) => ({
   ...defaultState,
   revision: 0,
+  timingLogs: [],
+  recordTiming: (operation, durationMs) =>
+    set(state => ({
+      timingLogs: upsertTimingLog(state.timingLogs, operation, durationMs),
+    })),
 
   addList: title => {
     const list: BoardList = {
@@ -152,24 +167,40 @@ export const useStoreDrizzle = create<Store>()(set => ({
     }
     mutationCount += 1;
     set(state => ({ ...state, revision: state.revision + 1 }));
-    enqueueWrite(() => insertCards(cards));
+    enqueueWrite(async () => {
+      const startedAt = Date.now();
+      await insertCards(cards);
+      get().recordTiming('Bulk Insert Cards', Date.now() - startedAt);
+    });
   },
 
   updateCard: (id, title, description) => {
     mutationCount += 1;
     set(state => ({ ...state, revision: state.revision + 1 }));
-    enqueueWrite(() =>
-      db
+    // enqueueWrite(() =>
+    //   db
+    //     .update(cardsTable)
+    //     .set({ title, description: description ?? null })
+    //     .where(eq(cardsTable.id, id)),
+    // );
+    enqueueWrite(async () => {
+      const startedAt = Date.now();
+      await db
         .update(cardsTable)
         .set({ title, description: description ?? null })
-        .where(eq(cardsTable.id, id)),
-    );
+        .where(eq(cardsTable.id, id));
+      get().recordTiming('Update Card', Date.now() - startedAt);
+    });
   },
 
   deleteCard: id => {
     mutationCount += 1;
     set(state => ({ ...state, revision: state.revision + 1 }));
-    enqueueWrite(() => db.delete(cardsTable).where(eq(cardsTable.id, id)));
+    enqueueWrite(async () => {
+      const startedAt = Date.now();
+      await db.delete(cardsTable).where(eq(cardsTable.id, id));
+      get().recordTiming('Delete Card', Date.now() - startedAt);
+    });
   },
 }));
 
@@ -277,6 +308,8 @@ export function useFilteredBoard(
     const run = async () => {
       await writeQueue;
 
+      const startedAt = Date.now();
+
       const rows = await db
         .select({
           id: cardsTable.id,
@@ -308,6 +341,9 @@ export function useFilteredBoard(
           description: row.description ?? undefined,
         });
       }
+      useStoreDrizzle
+        .getState()
+        .recordTiming('Filter Cards', Date.now() - startedAt);
       setCardsByList(grouped);
     };
 
