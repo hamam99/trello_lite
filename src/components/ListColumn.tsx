@@ -13,6 +13,8 @@ import { RowActions } from '../components/RowActions';
 import { createId } from '../db/reducer';
 import type { BoardList, Card } from '../types/models';
 
+const TOTAL_DATA = 2 * 100 * 1000;
+
 type DialogState =
   | { mode: 'create' }
   | { mode: 'edit'; card: Card }
@@ -79,7 +81,7 @@ export function ListColumn({
   const injectData = useCallback(async () => {
     setLoading(true);
     await new Promise(resolve => setTimeout(resolve, 50));
-    const batch: Card[] = Array.from({ length: 100000 }, (_, i) => ({
+    const batch: Card[] = Array.from({ length: TOTAL_DATA }, (_, i) => ({
       id: createId(),
       listId: list.id,
       title: `title-${i + 1}`,
